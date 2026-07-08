@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Panel de Control — Central Nuclear</title>
+  <link rel="stylesheet" href="estilos.css">
+</head>
+
+<body>
+  <div class="marco">
+
+    <header class="encabezado">
+      <div>
+        <h1>Central Nuclear — Panel de Control</h1>
+      </div>
+      <div class="reloj-sim" id="reloj">SIMULACIÓN · T+00:00:00</div>
+    </header>
+
+    <div class="grilla">
+
+      <section class="panel panel-agua" aria-label="Nivel de agua">
+        <p class="panel-titulo"><span>Nivel de Agua</span><span class="codigo">WL-01</span></p>
+        <div class="medidor-vertical">
+          <div class="columna-medidor">
+            <div class="nivel-relleno" id="barra-agua"></div>
+          </div>
+          <div class="marcas-nivel">
+            <span>100%</span><span>75%</span><span>50%</span><span>25%</span><span>0%</span>
+          </div>
+        </div>
+        <div class="lectura-numerica" id="txt-agua">64%<span>Nivel actual</span></div>
+      </section>
+
+      <section class="panel panel-diagrama" aria-label="Diagrama principal de la planta">
+        <p class="panel-titulo"><span>Diagrama General de Planta</span><span class="codigo">DGP-00</span></p>
+        <div class="contenedor-diagrama" style="position: relative; width: 100%; display: inline-block;">
+
+          <div id="tarjeta-estado" class="estado-safe">
+            <strong id="estado-texto"
+              style="display:block; font-size:0.75rem; letter-spacing:0.05em; margin-bottom:4px;">SISTEMA
+              ESTABLE</strong>
+            <span id="estado-consejo" style="font-size:0.65rem; line-height:1.2; display:block; color:#7f93a1;">Inicie
+              el protocolo deteniendo las turbinas (Paso 1).</span>
+          </div>
+
+          <img src="planta nuclear.jpg" id="img-planta" alt="Diagrama esquemático de la planta nuclear"
+            class="diagrama-principal" width="600" height="520" style="max-width:100%; height:auto; display:block;">
+        </div>
+      </section>
+
+      <section class="panel panel-estados" aria-label="Indicadores de estado">
+        <p class="panel-titulo"><span>Estados</span><span class="codigo">IND-06</span></p>
+        <div class="grilla-leds">
+          <div class="led-item activo" id="led-bombaA"><span class="led"></span><span class="led-etiqueta">Bomba
+              A</span></div>
+          <div class="led-item activo" id="led-bombaB"><span class="led"></span><span class="led-etiqueta">Bomba
+              B</span></div>
+          <div class="led-item"><span class="led"></span><span class="led-etiqueta">Válvula 1</span></div>
+          <div class="led-item alerta" id="led-valvula2"><span class="led"></span><span class="led-etiqueta">Válvula
+              2</span></div>
+          <div class="led-item activo"><span class="led"></span><span class="led-etiqueta">Generador</span></div>
+          <div class="led-item"><span class="led"></span><span class="led-etiqueta">Enfriam.</span></div>
+        </div>
+      </section>
+
+      <div class="lecturas-izquierda">
+        <section class="panel panel-lectura" aria-label="Lecturas de presión y flujo">
+          <p class="panel-titulo"><span>Presión / Flujo</span><span class="codigo">PF-02</span></p>
+          <div class="fila-lectura">
+            <span class="etiqueta">Presión primaria</span>
+            <span class="valor" id="txt-presion">152 bar</span>
+          </div>
+          <div class="fila-lectura">
+            <span class="etiqueta">Flujo refrigerante</span>
+            <span class="valor">4 320 L/s</span>
+          </div>
+        </section>
+
+        <section class="panel panel-lectura" aria-label="Potencia generada">
+          <p class="panel-titulo"><span>Potencia</span><span class="codigo">PW-01</span></p>
+          <div class="fila-lectura">
+            <span class="etiqueta">Salida (MWe)</span>
+          </div>
+          <input class="campo-mwe" id="txt-potencia" type="text" value="950 MWe" readonly
+            aria-label="Potencia simulada en megavatios eléctricos">
+        </section>
+      </div>
+
+      <div class="lecturas-derecha">
+        <section class="panel panel-lectura" aria-label="Temperatura del agua">
+          <p class="panel-titulo"><span>Temperatura Agua</span><span class="codigo">TW-01</span></p>
+          <div class="fila-lectura">
+            <span class="etiqueta">Circuito primario</span>
+            <span class="valor" id="txt-temperatura">312 °C</span>
+          </div>
+          <div class="barra-temp">
+            <div class="marcador" id="marcador-temp" style="left: 70%;"></div>
+          </div>
+        </section>
+
+        <section class="panel panel-lectura" aria-label="Radiación ambiental">
+          <p class="panel-titulo"><span>Radiación</span><span class="codigo">RD-03</span></p>
+          <div class="fila-lectura">
+            <span class="etiqueta">Nivel ambiental</span>
+            <span class="valor" id="txt-radiacion">0.08 µSv/h</span>
+          </div>
+          <div class="fila-lectura">
+            <span class="etiqueta">Estado zona</span>
+            <span class="valor" id="txt-zona-estado" style="color:var(--verde)">Normal</span>
+          </div>
+        </section>
+      </div>
+
+      <section class="panel-controles" aria-label="Panel de control principal — protocolo de apagado">
+        <p class="panel-titulo">Pasos de Apagado — Seguir el Orden Numerado</p>
+
+        <div class="secuencia">
+          <div class="paso paso-activo" id="cont-paso1">
+            <span class="numero-paso">PASO 1</span>
+            <div class="control-turbina">
+              <button class="boton-turbina btn-subir" id="btn-turbina-subir" type="button">Acelerar (+)</button>
+              <button class="boton-turbina btn-bajar" id="btn-turbina-bajar" type="button">Frenar (-)</button>
+            </div>
+          </div>
+
+          <div class="paso" id="cont-paso2">
+            <span class="numero-paso">PASO 2</span>
+            <button class="boton-control" id="btn-paso2" type="button" disabled>Ventilación Radiactiva</button>
+          </div>
+
+          <div class="paso" id="cont-paso3">
+            <span class="numero-paso">PASO 3</span>
+            <div class="control-turbina">
+              <button class="boton-turbina btn-subir" id="btn-agregar" type="button">Agregar Fría</button>
+              <button class="boton-turbina btn-bajar" id="btn-evacuar" type="button">Evacuar Caliente</button>
+            </div>
+          </div>
+
+          <button class="boton-emergencia" id="btn-emergencia" type="button">
+            <span class="etiqueta-emergencia">EMERGENCIA</span>
+            <span class="instruccion-emergencia">Mantener 3s</span>
+          </button>
+
+          <div class="paso" id="cont-paso4">
+            <span class="numero-paso">PASO 4</span>
+            <button class="boton-control" id="btn-paso4" type="button">Apagar Reactor</button>
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </div>
+  <div id="modal-overlay" class="oculto">
+    <div id="modal-contenido">
+      <h2 id="modal-titulo">TÍTULO</h2>
+      <p id="modal-mensaje">Mensaje del sistema...</p>
+      <button id="btn-reiniciar" onclick="location.reload()">REINICIAR SISTEMA</button>
+      <button id="btn-entendido"
+        style="display: none; background: var(--ambar); color: var(--bg); margin-top: 15px;">ENTENDIDO</button>
+    </div>
+  </div>
+  <script src="script.js"></script>
+</body>
+
+</html>

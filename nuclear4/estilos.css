@@ -1,0 +1,779 @@
+:root {
+  --bg-0: #0c1116;
+  --bg-1: #131c24;
+  --bg-2: #1a2530;
+  --line: #2c3a46;
+  --line-soft: #22303b;
+  --texto: #dbe6ee;
+  --texto-tenue: #7f93a1;
+  --cian: #4dd9e8;
+  --ambar: #f2b544;
+  --rojo: #e6483a;
+  --rojo-osc: #8c1f18;
+  --verde: #3ecf6e;
+  --azul: #4f8cf0;
+  --radio: 6px;
+}
+
+/* Clases dinámicas que manejará el JS */
+.estado-safe {
+  background: #0e2216;
+  border: 1px solid var(--verde);
+  color: var(--verde);
+}
+
+.estado-warn {
+  background: #241c0c;
+  border: 1px solid var(--ambar);
+  color: var(--ambar);
+  animation: pulse-warn 1s infinite alternate;
+}
+
+.estado-danger {
+  background: #260f0f;
+  border: 1px solid var(--rojo);
+  color: var(--rojo);
+  animation: pulse-danger 0.5s infinite alternate;
+}
+
+@keyframes pulse-warn {
+  from {
+    opacity: 0.8;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pulse-danger {
+  from {
+    box-shadow: 0 0 4px var(--rojo);
+  }
+
+  to {
+    box-shadow: 0 0 15px var(--rojo);
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 50% -10%, #17222c 0%, var(--bg-0) 55%);
+  color: var(--texto);
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  padding: 28px;
+  display: flex;
+  justify-content: center;
+}
+
+.marco {
+  width: 100%;
+  max-width: 1280px;
+}
+
+/* Encabezado de sala de control */
+.encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+  margin-bottom: 20px;
+}
+
+.encabezado h1 {
+  font-size: 1.05rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--texto);
+  margin: 0;
+}
+
+.encabezado .subtitulo {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.72rem;
+  color: var(--texto-tenue);
+}
+
+.encabezado .reloj-sim {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.78rem;
+  color: var(--cian);
+}
+
+
+.grilla {
+  display: grid;
+  grid-template-columns: 1fr 2.2fr 1fr;
+  grid-template-areas:
+    "agua   diagrama  estados"
+    "lect-i diagrama  lect-d"
+    "controles controles controles";
+  gap: 16px;
+}
+
+.panel {
+  background: linear-gradient(180deg, var(--bg-2), var(--bg-1));
+  border: 1px solid var(--line);
+  border-radius: var(--radio);
+  padding: 16px;
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.03) inset,
+    0 6px 14px rgba(0, 0, 0, 0.35);
+}
+
+.panel-titulo {
+  font-size: 0.68rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--texto-tenue);
+  margin: 0 0 12px 0;
+  display: flex;
+  justify-content: space-between;
+}
+
+.panel-titulo .codigo {
+  color: var(--line);
+}
+
+/* Panel: Nivel de Agua */
+.panel-agua {
+  grid-area: agua;
+}
+
+.medidor-vertical {
+  display: flex;
+  gap: 14px;
+  align-items: flex-end;
+  height: 220px;
+}
+
+.columna-medidor {
+  flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background: var(--bg-0);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Nivel de agua: relleno simulado con altura fija (sin JS- Andres Paqui poner logica aqui) */
+.nivel-relleno {
+  height: 64%;
+  background: linear-gradient(180deg, var(--cian), #1f7f8c);
+  box-shadow: 0 0 12px rgba(77, 217, 232, 0.35) inset;
+}
+
+.marcas-nivel {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.62rem;
+  color: var(--texto-tenue);
+  height: 100%;
+  padding: 2px 0;
+}
+
+.lectura-numerica {
+  margin-top: 12px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 1.4rem;
+  color: var(--cian);
+  text-align: center;
+}
+
+.lectura-numerica span {
+  font-size: 0.7rem;
+  color: var(--texto-tenue);
+  display: block;
+  margin-top: 2px;
+}
+
+/* Panel: Diagrama principal*/
+.panel-diagrama {
+  grid-area: diagrama;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Modifica este para que la imagen ocupe todo el espacio de forma limpia */
+.contenedor-diagrama {
+  flex: 1;
+  min-height: 260px;
+  border: 1px dashed var(--line);
+  border-radius: 4px;
+  background: var(--bg-0);
+  /* Quitamos las rayas molestas del fondo */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  /* Quitamos el padding para que la imagen use todo el borde */
+  overflow: hidden;
+}
+
+.diagrama-principal {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* Hace que la imagen llene el contenedor sin deformarse */
+}
+
+/* Modifica los estados de la tarjeta para que tengan un fondo opaco y sólido */
+#tarjeta-estado {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  font-family: 'Inter', sans-serif;
+  max-width: 260px;
+  text-align: left;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+  /* Sombra más pesada para dar profundidad */
+  z-index: 10;
+  transition: all 0.3s ease;
+}
+
+/* Cambiamos los fondos a colores sólidos oscuros para que el texto resalte al 100% */
+.estado-safe {
+  background: #0e2216;
+  border: 1px solid var(--verde);
+  color: var(--verde);
+}
+
+.estado-warn {
+  background: #241c0c;
+  border: 1px solid var(--ambar);
+  color: var(--ambar);
+  animation: pulse-warn 1s infinite alternate;
+}
+
+.estado-danger {
+  background: #260f0f;
+  border: 1px solid var(--rojo);
+  color: var(--rojo);
+  animation: pulse-danger 0.5s infinite alternate;
+}
+
+/*  Panel: Grilla de indicadores de estado */
+.panel-estados {
+  grid-area: estados;
+}
+
+.grilla-leds {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.led-item {
+  background: var(--bg-0);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: default;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.led {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #2a3540;
+  border: 1px solid #3a4a58;
+}
+
+.led-item.activo .led {
+  background: var(--verde);
+  box-shadow: 0 0 8px rgba(62, 207, 110, 0.8);
+}
+
+.led-item.alerta .led {
+  background: var(--ambar);
+  box-shadow: 0 0 8px rgba(242, 181, 68, 0.8);
+}
+
+.led-etiqueta {
+  font-size: 0.62rem;
+  letter-spacing: 0.03em;
+  color: var(--texto-tenue);
+  text-align: center;
+}
+
+.led-item:hover,
+.led-item:focus-visible {
+  border-color: var(--cian);
+  background: #0f1a22;
+  outline: none;
+}
+
+/* Paneles de lecturas */
+.lecturas-izquierda {
+  grid-area: lect-i;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lecturas-derecha {
+  grid-area: lect-d;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.panel-lectura .fila-lectura {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 10px;
+}
+
+.panel-lectura .fila-lectura:last-child {
+  margin-bottom: 0;
+}
+
+.fila-lectura .etiqueta {
+  font-size: 0.72rem;
+  color: var(--texto-tenue);
+}
+
+.fila-lectura .valor {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.95rem;
+  color: var(--ambar);
+}
+
+/* Barra de temperatura: un extremo se ve "rojo peligro" */
+.barra-temp {
+  height: 10px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, var(--cian) 0%, var(--ambar) 55%, var(--rojo) 100%);
+  position: relative;
+  margin-top: 6px;
+}
+
+.barra-temp .marcador {
+  position: absolute;
+  top: -4px;
+  left: 70%;
+  width: 2px;
+  height: 18px;
+  background: #fff;
+  box-shadow: 0 0 6px rgba(255, 255, 255, 0.7);
+}
+
+.campo-mwe {
+  width: 100%;
+  background: var(--bg-0);
+  border: 1px solid var(--line-soft);
+  border-radius: 4px;
+  color: var(--ambar);
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.95rem;
+  padding: 8px 10px;
+  text-align: right;
+}
+
+/*
+     MEDIA LUNA — panel de control principal para el asistente.
+     Contenedor curvo, secuencia izquierda→derecha del protocolo. */
+.panel-controles {
+  grid-area: controles;
+  background:
+    radial-gradient(ellipse 120% 220% at 50% 100%, var(--bg-2) 40%, var(--bg-1) 100%);
+  border: 1px solid var(--line);
+  border-radius: 160px 160px 20px 20px;
+  padding: 34px 40px 26px 40px;
+  position: relative;
+  box-shadow:
+    inset 0 3px 10px rgba(0, 0, 0, 0.5),
+    0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.panel-controles .panel-titulo {
+  justify-content: center;
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.secuencia {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 22px;
+  flex-wrap: wrap;
+}
+
+/* Paso genérico de la secuencia */
+.paso {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.numero-paso {
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.64rem;
+  color: var(--texto-tenue);
+  letter-spacing: 0.05em;
+}
+
+.boton-control {
+  width: 118px;
+  min-height: 96px;
+  background: var(--bg-0);
+  border: 2px solid var(--line);
+  border-radius: var(--radio);
+  color: var(--texto);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 8px;
+  cursor: pointer;
+  font-family: 'Inter', sans-serif;
+  transition: border-color 0.15s ease, transform 0.1s ease, opacity 0.15s ease;
+  opacity: 0.55;
+  /* pasos que aún no corresponden: atenuados */
+}
+
+.boton-control .icono {
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--texto-tenue);
+}
+
+.boton-control .etiqueta-boton {
+  font-size: 0.68rem;
+  text-align: center;
+  line-height: 1.25;
+}
+
+.boton-control:hover,
+.boton-control:focus-visible {
+  border-color: var(--cian);
+  transform: translateY(-2px);
+  outline: none;
+}
+
+/* Paso 1: siguiente acción esperada → resaltado, sin atenuar.
+     (Andres Paqui de lógica alternará esta clase según el estado real.) */
+.paso-activo .boton-control {
+  opacity: 1;
+  border-color: var(--ambar);
+  box-shadow: 0 0 0 3px rgba(242, 181, 68, 0.15);
+}
+
+.paso-activo .numero-paso {
+  color: var(--ambar);
+}
+
+/* Control de agua: dos botones */
+.control-agua {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  min-width: 150px;
+}
+
+.botones-agua {
+  display: flex;
+  gap: 8px;
+}
+
+.boton-agua {
+  flex: 1;
+  background: var(--bg-0);
+  border: 1px solid var(--azul);
+  color: var(--azul);
+  border-radius: 4px;
+  padding: 6px 8px;
+  font-size: 0.62rem;
+  font-family: 'Inter', sans-serif;
+  transition: background 0.15s ease;
+}
+
+.boton-agua:hover,
+.boton-agua:focus-visible {
+  background: rgba(79, 140, 240, 0.15);
+  outline: none;
+}
+
+.slider-visual {
+  width: 100%;
+  accent-color: var(--azul);
+}
+
+/* Botón de emergencia: centro superior, destacado */
+.boton-emergencia {
+  width: 110px;
+  height: 110px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff6b5c, var(--rojo) 60%, var(--rojo-osc) 100%);
+  border: 5px solid var(--rojo-osc);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 12px -18px 12px;
+  transform: translateY(-15px);
+}
+
+.boton-emergencia::before {
+  /* tapa de seguridad visual: anillo exterior punteado */
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border: 2px dashed rgba(230, 72, 58, 0.5);
+  border-radius: 50%;
+}
+
+.boton-emergencia .etiqueta-emergencia {
+  font-weight: 700;
+  font-size: 0.82rem;
+  letter-spacing: 0.05em;
+}
+
+.boton-emergencia .instruccion-emergencia {
+  font-size: 0.58rem;
+  opacity: 0.85;
+}
+
+.boton-emergencia:hover,
+.boton-emergencia:focus-visible {
+  box-shadow:
+    0 0 0 8px rgba(230, 72, 58, 0.2),
+    0 10px 26px rgba(0, 0, 0, 0.6);
+  outline: none;
+}
+
+.boton-emergencia:active {
+  transform: translateY(-24px) scale(0.98);
+}
+
+/* Responsive: apilar en pantallas angostas */
+@media (max-width: 900px) {
+  .grilla {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "agua"
+      "diagrama"
+      "estados"
+      "lect-i"
+      "lect-d"
+      "controles";
+  }
+
+  .secuencia {
+    gap: 16px;
+  }
+
+  .boton-emergencia {
+    transform: none;
+    margin: 12px auto;
+  }
+}
+
+/* Accesibilidad: respeta preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+#tarjeta-estado {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  padding: 10px 14px;
+  border-radius: 4px;
+  font-family: 'Inter', sans-serif;
+  max-width: 240px;
+  text-align: left;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  z-index: 10;
+  transition: all 0.3s ease;
+}
+
+/* --- MODAL DE JUEGO --- */
+#modal-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.75);
+  backdrop-filter: blur(5px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 999;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+#modal-overlay.oculto {
+  display: none;
+  opacity: 0;
+}
+
+#modal-contenido {
+  background: var(--bg-1);
+  border: 2px solid var(--line);
+  border-radius: 8px;
+  padding: 32px;
+  max-width: 420px;
+  text-align: center;
+  box-shadow: 0 15px 40px rgba(0, 0, 0, 0.8);
+}
+
+#modal-titulo {
+  margin-top: 0;
+  font-size: 1.4rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+#modal-mensaje {
+  color: var(--texto-tenue);
+  font-size: 0.9rem;
+  line-height: 1.6;
+  margin-bottom: 28px;
+}
+
+#btn-reiniciar {
+  background: var(--bg-0);
+  color: var(--texto);
+  border: 1px solid var(--line);
+  padding: 12px 24px;
+  font-family: 'IBM Plex Mono', monospace;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+#btn-reiniciar:hover {
+  background: var(--texto);
+  color: var(--bg-0);
+}
+
+/* Colores dinámicos del modal según cómo termine el juego */
+.modal-exito {
+  border-color: var(--verde) !important;
+  box-shadow: 0 0 30px rgba(62, 207, 110, 0.15) !important;
+}
+
+.modal-exito #modal-titulo {
+  color: var(--verde);
+}
+
+.modal-peligro {
+  border-color: var(--rojo) !important;
+  box-shadow: 0 0 30px rgba(230, 72, 58, 0.25) !important;
+}
+
+.modal-peligro #modal-titulo {
+  color: var(--rojo);
+}
+
+.modal-scram {
+  border-color: var(--ambar) !important;
+  box-shadow: 0 0 30px rgba(242, 181, 68, 0.15) !important;
+}
+
+.modal-scram #modal-titulo {
+  color: var(--ambar);
+}
+
+/* --- CONTROLES DE TURBINA (PASO 1) --- */
+.control-turbina {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  width: 118px;
+  /* Mismo ancho que los otros botones de paso */
+  min-height: 96px;
+  /* Misma altura */
+}
+
+.boton-turbina {
+  flex: 1;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  color: var(--texto);
+  border-radius: 4px;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.65rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+/* Efectos visuales de peligro/seguridad */
+.boton-turbina.btn-subir:hover:not(:disabled) {
+  border-color: var(--rojo);
+  background: rgba(230, 72, 58, 0.1);
+  color: var(--rojo);
+}
+
+.boton-turbina.btn-bajar:hover:not(:disabled) {
+  border-color: var(--ambar);
+  background: rgba(242, 181, 68, 0.1);
+  color: var(--ambar);
+}
+
+.boton-turbina:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+  border-color: var(--line-soft);
+}
+
+/* --- HOVER PERSONALIZADO PARA EL SISTEMA DE AGUA (PASO 3) --- */
+#btn-agregar:hover:not(:disabled) {
+  border-color: #00bcff !important;
+  background: rgba(0, 188, 255, 0.1) !important;
+  color: #00bcff !important;
+}
+
+#btn-evacuar:hover:not(:disabled) {
+  border-color: var(--rojo) !important;
+  background: rgba(230, 72, 58, 0.1) !important;
+  color: var(--rojo) !important;
+}
+
+.paso:not(.paso-activo) .boton-turbina {
+  opacity: 0.4;
+  cursor: pointer;
+  /* Cambia el círculo rojo por la mano de clic */
+}
+
+.paso.paso-activo .boton-turbina {
+  opacity: 1;
+}
