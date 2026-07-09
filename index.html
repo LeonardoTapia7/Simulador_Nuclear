@@ -39,14 +39,15 @@
 
           <div id="tarjeta-estado" class="estado-safe">
             <strong id="estado-texto"
-              style="display:block; font-size:0.75rem; letter-spacing:0.05em; margin-bottom:4px;">SISTEMA
+              style="display:block; font-size:1.1rem; letter-spacing:0.05em; margin-bottom:6px; text-align:center;">SISTEMA
               ESTABLE</strong>
-            <span id="estado-consejo" style="font-size:0.65rem; line-height:1.2; display:block; color:#7f93a1;">Inicie
+            <span id="estado-consejo"
+              style="font-size:0.9rem; line-height:1.4; display:block; color:#a0b8c9; text-align:center;">Inicie
               el protocolo deteniendo las turbinas (Paso 1).</span>
           </div>
 
           <img src="planta nuclear.jpg" id="img-planta" alt="Diagrama esquemático de la planta nuclear"
-            class="diagrama-principal" width="600" height="520" style="max-width:100%; height:auto; display:block;">
+            class="diagrama-principal" width="600" height="520" style="max-width:100%; height:full; display:block;">
         </div>
       </section>
 
@@ -127,7 +128,7 @@
 
           <div class="paso" id="cont-paso2">
             <span class="numero-paso">PASO 2</span>
-            <button class="boton-control" id="btn-paso2" type="button" disabled>Ventilación Radiactiva</button>
+            <button class="boton-control" id="btn-paso2" type="button">Ventilación Radiactiva</button>
           </div>
 
           <div class="paso" id="cont-paso3">
@@ -158,7 +159,12 @@
       <p id="modal-mensaje">Mensaje del sistema...</p>
       <button id="btn-reiniciar" onclick="location.reload()">REINICIAR SISTEMA</button>
       <button id="btn-entendido"
-        style="display: none; background: var(--ambar); color: var(--bg); margin-top: 15px;">ENTENDIDO</button>
+        style="display: none; background: var(--ambar); color: var(--bg); margin-top: 15px; padding: 10px;">ENTENDIDO
+      </button>
+      <button id="btn-seguir"
+        style="display: none; background: var(--rojo); color: var(--bg); margin-top: 15px; padding: 10px;">SEGUIR DE
+        TODAS FORMAS
+      </button>
     </div>
   </div>
   <script src="script.js"></script>

@@ -9,7 +9,9 @@ let variables = {
     pasoActual: 1,
     simulacionActiva: true,
     tiempo: 0,
-    tiempoAguaBaja: 0
+    tiempoAguaBaja: 0,
+    reactorApagado: false,
+    turbinasDescontroladas: false // NUEVO: Para el castigo del Paso 2
 };
 
 // Elementos de la Interfaz
@@ -36,6 +38,7 @@ const ui = {
     btnAgregar: document.getElementById('btn-agregar'),
     btnEmergencia: document.getElementById('btn-emergencia'),
     btnEntendido: document.getElementById('btn-entendido'),
+    btnSeguir: document.getElementById('btn-seguir'),
     contPaso1: document.getElementById('cont-paso1'),
     contPaso2: document.getElementById('cont-paso2'),
     contPaso3: document.getElementById('cont-paso3'),
@@ -44,7 +47,8 @@ const ui = {
     modalContenido: document.getElementById('modal-contenido'),
     modalTitulo: document.getElementById('modal-titulo'),
     modalMensaje: document.getElementById('modal-mensaje'),
-    btnReiniciar: document.getElementById('btn-reiniciar')
+    btnReiniciar: document.getElementById('btn-reiniciar'),
+    metaNotificada: false
 };
 
 let cronometroInterval;
@@ -54,7 +58,6 @@ let bucleSimulacion;
 function iniciarCronometro() {
     if (cronometroInterval) return;
     cronometroInterval = setInterval(() => {
-        // Si el juego acabó o el reactor está en reposo, el tiempo se congela
         if (!variables.simulacionActiva || variables.reactorApagado) return;
 
         variables.tiempo++;
@@ -68,6 +71,14 @@ function iniciarCronometro() {
         }
     }, 1000);
 }
+
+function detenerCronometro() {
+    if (cronometroInterval) {
+        clearInterval(cronometroInterval);
+        cronometroInterval = null; // Permite que se pueda reiniciar después
+    }
+}
+
 
 // --- 2. SISTEMA DE DIAGNÓSTICO DE TARJETA (UX) ---
 function actualizarTarjeta(estado, titulo, consejo) {
@@ -117,11 +128,29 @@ function renderUI() {
         if (variables.temperatura > 420 || variables.presion > 240) {
             actualizarTarjeta('danger', '¡CRÍTICO!', 'Parámetros fuera de límite. ¡Inestabilidad térmica detectada!');
             document.body.style.animation = "pulse-danger 0.4s infinite alternate";
+            variables.metaNotificada = false;
         } else if (variables.temperatura > 350 || variables.presion > 190) {
             actualizarTarjeta('warn', 'ADVERTENCIA', 'Temperatura/Presión elevadas. Monitoree refrigerante.');
             document.body.style.animation = "pulse-warn 1s infinite alternate";
+            variables.metaNotificada = false;
         } else {
             document.body.style.animation = "none";
+
+            // NUEVO: DETECTOR AUTOMÁTICO DE LA META DEL PASO 3
+            if (variables.pasoActual === 3 && variables.temperatura <= 150 && variables.agua >= 40 && variables.potencia <= 500) {
+                if (!variables.metaNotificada) {
+                    variables.metaNotificada = true;
+                    actualizarTarjeta('safe', 'PARÁMETROS ÓPTIMOS', '¡Núcleo frío y estable (≤150°C)! Ya puede presionar "Apagar Reactor" (Paso 4).');
+                    // Hacemos que el botón del Paso 4 brille para guiar al usuario
+                    ui.btnPaso4.style.boxShadow = "0 0 15px var(--verde)";
+                    ui.btnPaso4.style.borderColor = "var(--verde)";
+                }
+            } else {
+                variables.metaNotificada = false;
+                if (variables.pasoActual === 3) {
+                    ui.btnPaso4.style.boxShadow = "none"; // Quitamos el brillo si la temperatura vuelve a subir
+                }
+            }
         }
     }
 }
@@ -131,11 +160,19 @@ function iniciarSimulacionFisica() {
     bucleSimulacion = setInterval(() => {
         if (!variables.simulacionActiva) return;
 
+        // FÍSICA DEL CASTIGO DEL PASO 2: Turbinas descontroladas
+        if (variables.turbinasDescontroladas) {
+            variables.potencia += 15;
+            variables.temperatura += 6;
+            if (variables.potencia >= 1300) {
+                finalizarJuego('explosion', 'DESINTEGRACIÓN MECÁNICA: Al forzar la ventilación a destiempo las turbinas se descontrolaron y volaron en pedazos.');
+            }
+        }
+
         if (variables.pasoActual >= 3) {
             let factorEnfriamientoPasivo = (variables.agua / 100) * 0.45;
             variables.temperatura += (0.35 - factorEnfriamientoPasivo);
 
-            // Termodinámica de Ebullición
             if (variables.temperatura > 220 && variables.agua > 0) {
                 let tasaEbullicion = (variables.temperatura - 220) / 100;
                 variables.agua -= (0.5 * tasaEbullicion);
@@ -167,10 +204,8 @@ ui.btnTurbinaBajar.addEventListener('click', () => {
     if (!variables.simulacionActiva) return;
     iniciarCronometro();
 
-    // Tope estricto en 500 MWe
     variables.potencia = Math.max(variables.potencia - 150, 500);
 
-    // Si toca 500 y es la primera vez, se desbloquea el Paso 2
     if (variables.potencia === 500 && variables.pasoActual === 1) {
         variables.pasoActual = 2;
         ui.contPaso1.classList.remove('paso-activo');
@@ -189,6 +224,17 @@ ui.btnTurbinaSubir.addEventListener('click', () => {
     if (!variables.simulacionActiva) return;
     iniciarCronometro();
 
+    if (variables.potencia >= 1250) {
+
+        lanzarAlertaProtocolo(
+            '¡ACELERACIÓN RECHAZADA! Las turbinas estan al límite\n\nSubir la velocidad de las turbinas exedera el límite RPM\n¡Y LAS TURBINAS VOLARAN EN PEDAZOS!',
+            () => { // CONSECUENCIA DE SEGUIR DE TODAS FORMAS
+                finalizarJuego('explosion', 'DESINTEGRACIÓN MECÁNICA: Las turbinas excedieron el límite de RPM y volaron en pedazos por fuerza centrífuga.');
+            }
+        );
+        return;
+    }
+
     variables.potencia += 150;
     variables.temperatura += 5;
 
@@ -206,10 +252,37 @@ ui.btnTurbinaSubir.addEventListener('click', () => {
 ui.btnPaso2.addEventListener('click', () => {
     if (!variables.simulacionActiva) return;
 
-    // Validación estricta: No deja presionar si no ha cumplido el Paso 1
+    // EL SALVADOR: Si las turbinas están locas y lo apaga, se salva
+    if (variables.turbinasDescontroladas && variables.ventilacion) {
+        variables.turbinasDescontroladas = false;
+        variables.ventilacion = false;
+        variables.radiacion = 0.15;
+        ui.ledValvula2.className = 'led-item alerta';
+        ui.btnPaso2.style.background = 'var(--bg-0)';
+        ui.btnPaso2.style.borderColor = 'var(--line)';
+        ui.zonaEstado.textContent = 'Peligro';
+        ui.zonaEstado.style.color = 'var(--ambar)';
+        actualizarTarjeta('safe', 'DESCONTROL DETENIDO', 'Cerró la ventilación a tiempo. Turbinas estabilizadas.');
+        renderUI();
+        return;
+    }
+
     if (variables.pasoActual < 2) {
-        actualizarTarjeta('danger', 'ACCESO DENEGADO', 'Violación de protocolo: Baje las turbinas a 500 MWe (Paso 1) primero.');
-        return; // Detiene la ejecución
+        lanzarAlertaProtocolo(
+            '¡VENTILACIÓN RECHAZADA! Las turbinas giran muy rápido.\n\nPara prender la ventilación debe cumplir:\nTurbinas al mínimo (500 MWe).\nEncender la ventilación ahorita causaría un error catastrófico en las turbinas.',
+            () => { // CONSECUENCIA DE SEGUIR DE TODAS FORMAS
+                variables.turbinasDescontroladas = true;
+                variables.ventilacion = true;
+                variables.radiacion = 0.01;
+                ui.ledValvula2.className = 'led-item activo';
+                ui.btnPaso2.style.background = 'rgba(62, 207, 110, 0.15)';
+                ui.btnPaso2.style.borderColor = 'var(--verde)';
+                ui.zonaEstado.textContent = 'Normal';
+                ui.zonaEstado.style.color = 'var(--verde)';
+                actualizarTarjeta('danger', '¡DESCONTROL MECÁNICO!', 'Turbinas acelerando sin control. ¡APAGUE LA VENTILACIÓN RÁPIDO!');
+            }
+        );
+        return;
     }
 
     if (variables.pasoActual === 2) {
@@ -231,7 +304,8 @@ ui.btnPaso2.addEventListener('click', () => {
         ui.btnPaso2.style.borderColor = 'var(--verde)';
         ui.zonaEstado.textContent = 'Normal';
         ui.zonaEstado.style.color = 'var(--verde)';
-        actualizarTarjeta('safe', 'VENTILACIÓN ABIERTA', 'Sistema de escape activo. Presión liberándose.');
+        ui.zonaEstado.style.color = 'var(--verde)';
+        actualizarTarjeta('safe', 'VENTILACIÓN ABIERTA', 'Presión liberándose. PASO 3: Inyecte agua para enfriar el núcleo a 150°C o menos.');
     } else {
         variables.radiacion = 0.15;
         ui.ledValvula2.className = 'led-item alerta';
@@ -244,29 +318,32 @@ ui.btnPaso2.addEventListener('click', () => {
     renderUI();
 });
 
-// Paso 3: Control del Agua (Inyección y Evacuación con Validación de Protocolo)
+// Paso 3: Control del Agua
 ui.btnAgregar.addEventListener('click', () => {
     if (!variables.simulacionActiva) return;
 
-    // Validación estricta con Ventana Emergente Gigante
-    if (variables.pasoActual < 3) {
-        lanzarAlertaProtocolo('¡SISTEMA BLOQUEADO! No puede inyectar agua fría al núcleo sin antes haber completado el PASO 1 (Frenar Turbinas a 500 MWe) y el PASO 2 (Habilitar la Ventilación Radiactiva).');
-        return;
+    if (variables.agua === 100) {
+        lanzarAlertaProtocolo('¡INYECCIÓN RECHAZADA! El agua está en su punto máximo.\n\nNo es posible ingresar más agua\n¡EVACUE AGUA ANTES DE PODER INGRESAR MÁS!', null);
+        return; // El null significa que el botón "Seguir" no aparecerá
     }
 
     variables.agua = Math.min(variables.agua + 8, 100);
     variables.temperatura = Math.max(variables.temperatura - 22, 50);
     variables.presion = Math.max(variables.presion - 5, 20);
-    actualizarTarjeta('safe', 'INYECTANDO AGUA FRÍA', 'Nivel de refrigerante subiendo. Temperatura en descenso.');
+    actualizarTarjeta('safe', 'INYECTANDO AGUA FRÍA', 'Enfriando. Meta: Bajar la temperatura a 150°C manteniendo el agua entre el 40% - 50%.');
     renderUI();
 });
 
 ui.btnEvacuar.addEventListener('click', () => {
     if (!variables.simulacionActiva) return;
 
-    // Validación estricta con Ventana Emergente Gigante
-    if (variables.pasoActual < 3) {
-        lanzarAlertaProtocolo('¡SISTEMA BLOQUEADO! No puede evacuar refrigerante sin antes haber completado el PASO 1 (Frenar Turbinas a 500 MWe) y el PASO 2 (Habilitar la Ventilación Radiactiva).');
+    if (variables.presion >= 220 || variables.temperatura >= 400) {
+        lanzarAlertaProtocolo(
+            '¡EVACUACIÓN RECHAZADA! La presión y temperaturas están en su punto crítico\n\nEvacuar ahora causaría el fallo completo del sistema\n¡EVITE EVACUAR EL AGUA EN ESTE MOMENTO!',
+            () => { // CONSECUENCIA DE SEGUIR DE TODAS FORMAS
+                finalizarJuego('explosion', 'EXPLOSIÓN ESTRUCTURAL: Evacuó el refrigerante en el punto más crítico. La descompresión súbita destruyó el contenedor de la planta.');
+            }
+        );
         return;
     }
 
@@ -279,12 +356,12 @@ ui.btnEvacuar.addEventListener('click', () => {
     } else {
         variables.temperatura = Math.max(variables.temperatura - 10, 50);
         variables.presion = Math.max(variables.presion - 15, 20);
-        actualizarTarjeta('warn', 'EVACUANDO AGUA', 'Vapor liberado. Cuidado de no vaciar el tanque por debajo del 40%.');
+        actualizarTarjeta('warn', 'EVACUANDO AGUA', 'Vapor liberado. Meta: Bajar la temperatura a 150°C manteniendo el agua entre el 40% - 50%.');
     }
     renderUI();
 });
 
-// Paso 4: Preparación del Reactor / Ignición (Ciclo Inverso)
+// Paso 4: Preparación del Reactor
 ui.btnPaso4.addEventListener('click', () => {
     if (!variables.simulacionActiva) return;
 
@@ -307,14 +384,18 @@ ui.btnPaso4.addEventListener('click', () => {
         actualizarTarjeta('warn', 'IGNICIÓN CONFIRMADA', 'Núcleo encendido. Gestione potencia, presión y agua.');
     }
     else if (!variables.reactorApagado) {
-        // Alerta Gigante si intentan saltarse los primeros pasos
+
         if (variables.pasoActual < 3) {
-            lanzarAlertaProtocolo('¡SISTEMA BLOQUEADO! Complete los Pasos 1, 2 y estabilice el núcleo (Paso 3) antes de intentar preparar el reactor para el apagado.');
+            lanzarAlertaProtocolo(
+                '¡SISTEMA BLOQUEADO! Complete los Pasos 1, 2 y estabilice el núcleo (Paso 3) antes de intentar preparar el reactor para el apagado.\n¡APAGAR EL REACTOR EN ESTE MOMENTO CAUSARÍA UN COLAPSO DEL REACTOR QUE NO TENDRÁ SOLUCIÓN!',
+                () => { // CONSECUENCIA DE SEGUIR
+                    finalizarJuego('explosion', 'COLAPSO SISTÉMICO: Forzó el apagado saltándose los protocolos. Las barras de control se atascaron, la presión subió de golpe y el núcleo explotó.');
+                }
+            );
             return;
         }
 
-        // Validación de parámetros correctos
-        if (variables.temperatura <= 150 && variables.agua >= 40 && variables.potencia <= 500) {
+        if (variables.temperatura <= 150 && (variables.agua >= 40 && variables.agua <= 50) && variables.potencia <= 500) {
             variables.pasoActual = 5;
             ui.btnPaso4.style.background = 'rgba(62, 207, 110, 0.15)';
             ui.btnPaso4.style.borderColor = 'var(--verde)';
@@ -324,24 +405,32 @@ ui.btnPaso4.addEventListener('click', () => {
             actualizarTarjeta('safe', 'NÚCLEO ESTABILIZADO', 'Secuencia correcta. Presione el Botón de EMERGENCIA (Paso 5) para sellar la planta.');
             ui.btnEmergencia.style.animation = "pulse-danger 1s infinite alternate";
         } else {
-            // Alerta Gigante si los parámetros (Agua, Temp o Potencia) aún son peligrosos
-            lanzarAlertaProtocolo('¡APAGADO RECHAZADO! El reactor aún es inestable.\n\nPara preparar el apagado debe cumplir:\n1. Turbinas al mínimo (500 MWe).\n2. Temperatura en 150°C o menos.\n3. Nivel de agua al 40% o más.');
+            lanzarAlertaProtocolo(
+                '¡APAGADO RECHAZADO! El reactor aún es inestable.\n\nPara preparar el apagado debe cumplir:\n1. Turbinas al mínimo (500 MWe).\n2. Temperatura en 150°C o menos.\n3. Nivel entre el 40% - 50%.',
+                () => { // CONSECUENCIA DE SEGUIR
+                    finalizarJuego('explosion', 'FUSIÓN DEL NÚCLEO: Intentó apagar un reactor inestable. La alta temperatura fundió el sistema de contención inmediatamente.');
+                }
+            );
         }
     }
     renderUI();
 });
 
-// --- 6. BOTÓN DE EMERGENCIA (SELLO Y DESBLOQUEO) ---
+// --- 6. BOTÓN DE EMERGENCIA (SELLO Y REINICIO TOTAL) ---
 let tiempoPresionado;
 let conteoRegresivo;
 
 ui.btnEmergencia.addEventListener('mousedown', () => {
     if (!variables.simulacionActiva) return;
 
-    // INTERCEPCIÓN: Si intentan presionar Emergencia sin haber completado el Paso 4
     if (variables.pasoActual !== 5 && !variables.reactorApagado) {
-        lanzarAlertaProtocolo('¡ACCESO DENEGADO! El botón de EMERGENCIA (Paso 5) es el último recurso. Solo debe presionarlo cuando el sistema lo indique tras completar el Paso 4.\n\nPresionarlo ahora causaría un colapso catastrófico.');
-        return; // Detenemos la ejecución aquí para que no inicie la cuenta regresiva de explosión
+        lanzarAlertaProtocolo(
+            '¡ACCESO DENEGADO! El botón de EMERGENCIA (Paso 5) es el último recurso. Solo debe presionarlo cuando el sistema lo indique tras completar el Paso 4.\n\nPresionarlo ahora causaría un colapso catastrófico.',
+            () => { // CONSECUENCIA DE SEGUIR
+                finalizarJuego('explosion', 'SCRAM CATASTRÓFICO: Activar el protocolo de emergencia sin estabilizar la planta desencadenó una detonación incontrolable del reactor.');
+            }
+        );
+        return;
     }
 
     let restante = 3;
@@ -359,26 +448,67 @@ ui.btnEmergencia.addEventListener('mousedown', () => {
         ui.btnEmergencia.style.animation = "none";
 
         if (variables.reactorApagado) {
-            ui.btnEmergencia.querySelector('.instruccion-emergencia').textContent = "Seguro Fuera";
-            actualizarTarjeta('warn', 'SEGURO LIBERADO', 'Presione "Ignición" (Paso 4) para reactivar el núcleo.');
+            // ==========================================
+            // REINICIO TOTAL: VOLVER A PARÁMETROS INICIALES
+            // ==========================================
+
+            // 1. Restaurar Física
+            variables.potencia = 950;
+            variables.agua = 64;
+            variables.temperatura = 312;
+            variables.presion = 152;
+            variables.radiacion = 0.08;
+            variables.ventilacion = false;
+            variables.pasoActual = 1;
+            detenerCronometro();
+            variables.tiempo = 0;
+            variables.tiempoAguaBaja = 0;
+            variables.reactorApagado = false;
+            variables.turbinasDescontroladas = false;
+
+            // 2. Restaurar Interfaz
             ui.btnEmergencia.style.background = "";
             ui.btnEmergencia.style.borderColor = "";
-            variables.pasoActual = 4;
-        } else if (variables.pasoActual === 5) {
-            variables.reactorApagado = true;
-            variables.potencia = 0;
-            variables.pasoActual = 6;
+            ui.btnEmergencia.querySelector('.instruccion-emergencia').textContent = "Mantener 3s";
 
-            ui.btnPaso4.textContent = 'Ignición';
+            ui.btnPaso4.textContent = 'Apagar Reactor';
             ui.btnPaso4.style.background = 'var(--bg-0)';
             ui.btnPaso4.style.borderColor = 'var(--line)';
             ui.btnPaso4.style.color = 'var(--texto)';
 
-            ui.btnEmergencia.querySelector('.instruccion-emergencia').textContent = "Quitar Seguro";
+            ui.btnPaso2.style.background = 'var(--bg-0)';
+            ui.btnPaso2.style.borderColor = 'var(--line)';
+            ui.btnPaso2.style.opacity = ''; // Vuelve al estilo inactivo de CSS
+
+            // 3. Reactivar Paso 1 visualmente
+            ui.contPaso1.classList.add('paso-activo');
+            ui.contPaso2.classList.remove('paso-activo');
+            ui.contPaso3.classList.remove('paso-activo');
+
+            // 4. Restaurar LEDs
+            ui.ledValvula2.className = 'led-item alerta';
+            ui.zonaEstado.textContent = 'Normal';
+            ui.zonaEstado.style.color = 'var(--verde)';
+
+            actualizarTarjeta('safe', 'PLANTA REINICIADA', 'El sistema ha vuelto a sus parámetros iniciales. Todo opera con normalidad.');
+            renderUI();
+
+        } else if (variables.pasoActual === 5) {
+            // APAGADO EXITOSO Y MODO REPOSO
+            variables.reactorApagado = true;
+            variables.potencia = 0;
+            variables.pasoActual = 6;
+
+            ui.btnPaso4.textContent = 'Apagado';
+            ui.btnPaso4.style.background = 'var(--bg-0)';
+            ui.btnPaso4.style.borderColor = 'var(--line)';
+            ui.btnPaso4.style.color = 'var(--texto)';
+
+            ui.btnEmergencia.querySelector('.instruccion-emergencia').textContent = "Encender Planta";
             ui.btnEmergencia.style.background = "radial-gradient(circle at 35% 30%, #f2b544, var(--ambar) 60%, #a67c00 100%)";
             ui.btnEmergencia.style.borderColor = "#a67c00";
 
-            actualizarTarjeta('safe', 'SISTEMA APAGADO', `Reactor en reposo. Para encender: Mantenga el botón amarillo 3s para quitar el seguro.`);
+            actualizarTarjeta('safe', 'SISTEMA APAGADO', `Reactor en reposo. Para encender: Mantenga el botón amarillo 3s para reiniciar el sistema.`);
             renderUI();
         }
     }, 3000);
@@ -386,19 +516,19 @@ ui.btnEmergencia.addEventListener('mousedown', () => {
 
 function cancelarPresion() {
     if (!variables.simulacionActiva) return;
-
     clearTimeout(tiempoPresionado);
     clearInterval(conteoRegresivo);
 
-    let textoOriginal = variables.reactorApagado ? "Quitar Seguro (3s)" : "Mantener 3s";
+    // El texto vuelve a su estado dependiendo de si la planta está apagada o prendida
+    let textoOriginal = variables.reactorApagado ? "Encender Planta (3s)" : "Mantener 3s";
     ui.btnEmergencia.querySelector('.instruccion-emergencia').textContent = textoOriginal;
 }
 
 ui.btnEmergencia.addEventListener('mouseup', cancelarPresion);
 ui.btnEmergencia.addEventListener('mouseleave', cancelarPresion);
 
-// --- FUNCIÓN PARA ALERTAS EMERGENTES DE ERROR DE PROTOCOLO ---
-function lanzarAlertaProtocolo(mensaje) {
+// --- FUNCIÓN INTELIGENTE PARA ALERTAS EMERGENTES ---
+function lanzarAlertaProtocolo(mensaje, accionSeguir) {
     variables.simulacionActiva = false;
 
     ui.modalOverlay.classList.remove('oculto');
@@ -406,15 +536,32 @@ function lanzarAlertaProtocolo(mensaje) {
     ui.modalTitulo.textContent = '⚠️ VIOLACIÓN DE PROTOCOLO';
     ui.modalMensaje.textContent = mensaje;
 
-    // Ahora sí funcionará porque btnReiniciar ya existe en 'ui'
     ui.btnReiniciar.style.display = 'none';
     ui.btnEntendido.style.display = 'inline-block';
+
+    // Mostramos u ocultamos "SEGUIR DE TODAS FORMAS" dependiendo si enviamos castigo o no (ej: El agua al 100% no tiene castigo, solo bloquea)
+    if (accionSeguir) {
+        ui.btnSeguir.style.display = 'inline-block';
+
+        // Le asignamos dinámicamente la función catastrófica a este clic
+        ui.btnSeguir.onclick = () => {
+            ui.modalOverlay.classList.add('oculto');
+            ui.btnEntendido.style.display = 'none';
+            ui.btnSeguir.style.display = 'none';
+            ui.btnReiniciar.style.display = 'inline-block';
+            variables.simulacionActiva = true;
+            accionSeguir(); // <- AQUÍ EXPLOTA TODO SEGÚN EL BOTÓN
+        };
+    } else {
+        ui.btnSeguir.style.display = 'none';
+    }
 }
 
-// Evento para cerrar la alerta y reanudar
+// Botón ENTENDIDO cierra pacíficamente
 ui.btnEntendido.addEventListener('click', () => {
     ui.modalOverlay.classList.add('oculto');
     ui.btnEntendido.style.display = 'none';
+    ui.btnSeguir.style.display = 'none';
     ui.btnReiniciar.style.display = 'inline-block';
 
     variables.simulacionActiva = true;
@@ -430,7 +577,7 @@ function finalizarJuego(resultado, mensaje) {
 
     const botonesJuego = document.querySelectorAll('button');
     botonesJuego.forEach(btn => {
-        if (btn.id !== 'btn-reiniciar' && btn.id !== 'btn-entendido') btn.disabled = true;
+        if (btn.id !== 'btn-reiniciar' && btn.id !== 'btn-entendido' && btn.id !== 'btn-seguir') btn.disabled = true;
     });
 
     try {
@@ -438,8 +585,9 @@ function finalizarJuego(resultado, mensaje) {
         ui.modalMensaje.textContent = mensaje;
         ui.modalContenido.className = '';
 
-        // Cuando explota o ganas, ocultamos ENTENDIDO y mostramos REINICIAR
+        // Solo el botón de reiniciar es válido al morir o ganar
         ui.btnEntendido.style.display = 'none';
+        ui.btnSeguir.style.display = 'none';
         ui.btnReiniciar.style.display = 'inline-block';
 
         if (resultado === 'explosion') {
